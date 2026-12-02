@@ -5,7 +5,7 @@ public class FinallyCases {
         try {
             return 1;
         } finally {
-            return 2;
+            return 2; // expect ReturnFromFinallyBlock
         }
     }
 

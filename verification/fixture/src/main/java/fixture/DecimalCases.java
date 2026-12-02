@@ -5,9 +5,9 @@ import java.math.MathContext;
 
 public class DecimalCases {
     void discarded(BigDecimal amount) {
-        amount.add(BigDecimal.ONE);
-        amount.subtract(BigDecimal.ONE);
-        amount.multiply(BigDecimal.TEN);
+        amount.add(BigDecimal.ONE); // expect DiscardedBigDecimalResult
+        amount.subtract(BigDecimal.ONE); // expect DiscardedBigDecimalResult
+        amount.multiply(BigDecimal.TEN); // expect DiscardedBigDecimalResult
     }
 
     BigDecimal used(BigDecimal amount) {

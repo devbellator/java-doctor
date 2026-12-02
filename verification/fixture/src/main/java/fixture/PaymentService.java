@@ -7,9 +7,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PaymentService {
     public void process() {
-        save(1);
-        this.save(2);
-        saveQualified();
+        save(1); // expect SpringRequiresNewSelfInvocation
+        this.save(2); // expect SpringRequiresNewSelfInvocation
+        saveQualified(); // expect SpringRequiresNewSelfInvocation
         save("ordinary overload");
         new PaymentService().save(3);
         Runnable task = new Runnable() {
