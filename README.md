@@ -1,14 +1,14 @@
 # Java Doctor
 
-Find three correctness issues in production Java sources in Maven builds. Use the terminal report during development or gate a pull request on new findings. [JUnit Doctor](https://github.com/devbellator/junit-doctor) covers Java test sources.
+Java Doctor checks production Java in Maven builds for five correctness errors and one performance advisory. Read findings in the terminal or fail a pull request when it introduces an error. [JUnit Doctor](https://github.com/devbellator/junit-doctor) covers Java test sources.
 
 ## Run a scan
 
-Install the tagged release from GitHub. From a directory containing a `pom.xml`, run the scanner.
+From a Java Doctor checkout, install the CLI with its bundled scanner. Then run it against a directory containing a `pom.xml`.
 
 ```sh
-npm install -g github:devbellator/java-doctor#v0.1.0
-java-doctor
+npm install -g .
+java-doctor path/to/maven-project
 ```
 
 Java Doctor runs on macOS and Linux. It requires Node.js 18.3+ with npm, Git for the GitHub install and baseline comparison, a project-compatible JDK 17+, and Maven 3.9.9+ or a compatible executable Maven wrapper. The first run may download Maven dependencies.
@@ -19,7 +19,7 @@ java-doctor . --spring-mode proxy
 java-doctor . --base origin/main --ci
 ```
 
-The scanner compiles the Maven reactor and analyzes each module's configured production Java roots. It skips source roots registered under the module build directory and leaves test roots to JUnit Doctor. Each finding includes the module, rule, source path, line, column, and diagnostic.
+The scanner compiles the Maven reactor and analyzes each module's configured production Java roots. It skips source roots registered under the module build directory and leaves test roots to JUnit Doctor. Each finding includes the module, rule, severity, source path, line, column, and diagnostic.
 
 ## Checks
 
@@ -28,12 +28,21 @@ The scanner compiles the Maven reactor and analyzes each module's configured pro
 | `DiscardedBigDecimalResult` | A standalone call resolves to the single-`BigDecimal` overload of `add`, `subtract`, or `multiply` on `java.math.BigDecimal`. | Assign or return the result, for example `total = total.add(tax)`. |
 | `ReturnFromFinallyBlock` | PMD detects a return from a `finally` block. That return can replace a pending return value or swallow an exception. | Move the return outside `finally` and keep cleanup in the block. |
 | `SpringRequiresNewSelfInvocation` | In confirmed proxy mode, a call on implicit or explicit `this` resolves to a method on the same directly stereotyped bean class, directly annotated with Spring's `@Transactional(propagation = REQUIRES_NEW)`. | Move the transaction boundary to a proxy-eligible method on an injected collaborator and call through that proxy. |
+| `UnclosedFilesStream` | A stream from `Files.lines`, `list`, `walk`, or `find` is discarded or consumed without closing, as in `return Files.lines(path).count();`. | Put the stream in try-with-resources and run the terminal operation inside the block. |
+| `SpringRequestDataInSingletonField` | A handler in a singleton Spring controller writes a `Principal` or Spring `WebRequest` (including subtypes) directly to its own instance field. Concurrent requests share that field. | Keep the value in the handler and pass it to the code that needs it. |
+| `HttpSendAsyncJoinInLoop` (advisory) | A loop immediately calls `join()` on a JDK `HttpClient.sendAsync(...)` result. The next iteration waits for the response. | Keep the wait if order or rate limits require it. Consider bounded concurrency for independent requests. |
 
-The decimal rule leaves out chained or consumed results, unrelated types, and overloads that take a `MathContext`. The Spring rule covers concrete component candidates with a direct `@Component`, `@Service`, `@Repository`, `@Controller`, `@RestController`, or `@Configuration`. Inherited declarations, composed annotations, programmatic registrations, and unresolved calls are outside its scope.
+The file-stream check follows a stream pipeline and a locally initialized variable. It treats returning or passing a stream to other code as a possible ownership transfer. A close on one branch can suppress a diagnostic on another branch.
+
+The controller check uses direct Spring MVC controller and mapping annotations. It recognizes the default singleton scope and an explicit `@Scope("singleton")`. It skips composed scope annotations, including `@RequestScope`, and cannot see external bean-scope overrides. A handler can still store ordinary request payloads, such as a new site banner. The HTTP check recognizes an immediate JDK call pair inside an explicit loop. It skips deferred callbacks, one-time loop inputs, and joins on previously started futures.
+
+The decimal rule leaves out chained or consumed results, unrelated types, and overloads that take a `MathContext`. The transaction rule covers concrete component candidates with a direct `@Component`, `@Service`, `@Repository`, `@Controller`, `@RestController`, or `@Configuration`. Inherited declarations, composed annotations, programmatic registrations, and unresolved calls are outside its scope.
 
 [BigDecimal arithmetic](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/math/BigDecimal.html) · [PMD's finally rule](https://docs.pmd-code.org/pmd-doc-7.30.0/pmd_rules_java_errorprone.html#returnfromfinallyblock) · [Spring transaction advice modes](https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/annotations.html)
 
-### Enable the Spring check
+[JDK file streams](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/nio/file/Files.html#lines(java.nio.file.Path)) · [Spring bean scopes](https://docs.spring.io/spring-framework/reference/core/beans/factory-scopes.html) · [JDK asynchronous HTTP](https://docs.oracle.com/en/java/javase/21/docs/api/java.net.http/java/net/http/HttpClient.html)
+
+### Enable the Spring transaction check
 
 When you know a module uses proxy-based transaction management, declare that premise in its Maven POM. This setting configures Java Doctor's analysis. Spring continues to use the application's transaction configuration.
 
@@ -59,11 +68,11 @@ Matching uses the module, relative path, rule, enclosing names supplied by PMD, 
 
 | Exit code | Meaning |
 | --- | --- |
-| `0` | Scan completed. With `--ci`, the selected scope is clean. |
-| `1` | `--ci` found issues. With `--base`, only new findings count. |
+| `0` | Scan completed. With `--ci`, the selected scope contains zero errors. Advisories still appear in the report. |
+| `1` | `--ci` found an error. With `--base`, only new errors count. |
 | `2` | Invalid arguments, missing Git history, or a Maven or analysis failure. See stderr. |
 
-A successful `--json` scan emits one JSON document on stdout, including when findings trigger exit code 1. The schema includes `schemaVersion`, `scope`, `baseCommit`, `filesScanned`, `modules`, `matchedExisting`, and `findings`.
+A successful `--json` scan emits one JSON document on stdout, including when findings trigger exit code 1. The schema includes `schemaVersion`, `scope`, `baseCommit`, `filesScanned`, `modules`, `matchedExisting`, and `findings`. Every finding has a `severity` of `error` or `advisory`.
 
 ## Build and verify
 
@@ -71,7 +80,7 @@ The npm package includes the versioned Maven plugin JAR. From a source checkout,
 
 ```sh
 mvn package
-cp target/java-doctor-maven-plugin-0.1.0.jar lib/
+cp target/java-doctor-maven-plugin-0.2.0.jar lib/
 npm test
 npm pack --dry-run
 ```

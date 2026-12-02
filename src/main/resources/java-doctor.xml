@@ -1,10 +1,25 @@
 <?xml version="1.0"?>
 <ruleset name="Java Doctor" xmlns="http://pmd.sourceforge.net/ruleset/2.0.0">
-  <description>Focused Java correctness checks with type-resolved evidence.</description>
+  <description>Focused Java correctness checks and performance advisories.</description>
   <rule name="DiscardedBigDecimalResult" language="java" class="dev.javadoctor.DiscardedBigDecimalResultRule"
         message="BigDecimal is immutable: assign or use the result of this arithmetic operation.">
     <description>Reports standalone ignored BigDecimal add, subtract, and multiply calls with one BigDecimal argument.</description>
     <priority>2</priority>
   </rule>
   <rule ref="category/java/errorprone.xml/ReturnFromFinallyBlock"/>
+  <rule name="UnclosedFilesStream" language="java" class="dev.javadoctor.UnclosedFilesStreamRule"
+        message="This file-backed stream is left open. Use try-with-resources around the stream and consume it inside the block.">
+    <description>Reports Files.lines, list, walk, or find streams that are consumed or discarded without being closed.</description>
+    <priority>2</priority>
+  </rule>
+  <rule name="SpringRequestDataInSingletonField" language="java" class="dev.javadoctor.SpringRequestDataInSingletonFieldRule"
+        message="This controller stores the current request or principal in a shared instance field. Keep it local to the handler or pass it as an argument.">
+    <description>Reports a singleton MVC controller assigning a Principal or Spring WebRequest handler parameter directly to its own instance field.</description>
+    <priority>2</priority>
+  </rule>
+  <rule name="HttpSendAsyncJoinInLoop" language="java" class="dev.javadoctor.HttpSendAsyncJoinInLoopRule"
+        message="Joining each HTTP request here makes the loop wait for its response. If requests are independent, consider bounded concurrency.">
+    <description>Reports an immediate join on HttpClient.sendAsync inside a repeated part of a loop.</description>
+    <priority>4</priority>
+  </rule>
 </ruleset>

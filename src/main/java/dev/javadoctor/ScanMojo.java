@@ -19,6 +19,7 @@ import net.sourceforge.pmd.PMDConfiguration;
 import net.sourceforge.pmd.PmdAnalysis;
 import net.sourceforge.pmd.lang.document.TextDocument;
 import net.sourceforge.pmd.lang.document.TextFile;
+import net.sourceforge.pmd.lang.rule.RulePriority;
 import net.sourceforge.pmd.reporting.RuleViolation;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoExecutionException;
@@ -43,7 +44,7 @@ public final class ScanMojo extends AbstractMojo {
     @Parameter(property = "javaDoctor.projectRoot", defaultValue = "${project.basedir}", required = true)
     private File projectRoot;
 
-    record Finding(String rule, String file, int line, int column, int endLine, int endColumn,
+    record Finding(String rule, String severity, String file, int line, int column, int endLine, int endColumn,
                    String message, String fingerprint) {}
     record ModuleReport(String module, int filesScanned, String springStatus, List<Finding> findings) {}
 
@@ -140,7 +141,9 @@ public final class ScanMojo extends AbstractMojo {
         String identity = String.join("\0", info.getOrDefault(RuleViolation.PACKAGE_NAME, ""),
                 info.getOrDefault(RuleViolation.CLASS_NAME, ""), info.getOrDefault(RuleViolation.METHOD_NAME, ""), source);
         String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(identity.getBytes(StandardCharsets.UTF_8)));
-        return new Finding(violation.getRule().getName(), file, violation.getBeginLine(), violation.getBeginColumn(),
+        var rule = violation.getRule();
+        String severity = rule.getPriority().getPriority() > RulePriority.MEDIUM.getPriority() ? "advisory" : "error";
+        return new Finding(rule.getName(), severity, file, violation.getBeginLine(), violation.getBeginColumn(),
                 violation.getEndLine(), violation.getEndColumn(), violation.getDescription(), hash);
     }
 }

@@ -10,13 +10,13 @@ const { checkoutBase, newFindings } = require('./baseline.cjs');
 const help = `Usage: java-doctor [project-directory] [options]
 
   --json                  Print a machine-readable report
-  --ci                    Exit 1 for findings in the selected scope
+  --ci                    Exit 1 for errors in the selected scope
   --base <git-ref>        Report only findings new since the Git merge base
   --spring-mode <mode>    Set transaction advice mode: proxy, aspectj, unknown
   --version               Print package version
   --help                  Show this help
 
-Exit codes: 0 completed, 1 CI findings, 2 operational error.`;
+Exit codes: 0 completed, 1 CI errors found, 2 operational error.`;
 
 function collect(modules) {
   return modules.flatMap(m => m.findings.map(f => ({ module: m.module, ...f }))).sort((a, b) =>
@@ -27,7 +27,7 @@ function terminal(report) {
   const label = report.scope === 'new' ? 'new findings' : 'findings';
   console.log('Java Doctor · ' + report.findings.length + ' ' + label + ' across ' + report.filesScanned + ' production Java files');
   for (const f of report.findings) {
-    console.log(f.file + ':' + f.line + ':' + f.column + '  ' + f.rule + '\n  ' + f.message);
+    console.log(f.file + ':' + f.line + ':' + f.column + '  ' + f.severity + '  ' + f.rule + '\n  ' + f.message);
   }
   if (report.baseCommit) console.log('Matched ' + report.matchedExisting + ' existing findings against ' + report.baseCommit);
   for (const m of report.modules.filter(m => m.springStatus.startsWith('skipped-'))) {
@@ -61,7 +61,7 @@ function run() {
       matchedExisting: current.length - findings.length, findings };
     if (values.json) console.log(JSON.stringify(report, null, 2));
     else terminal(report);
-    return values.ci && findings.length ? 1 : 0;
+    return values.ci && findings.some(f => f.severity === 'error') ? 1 : 0;
   } finally {
     fs.rmSync(scratch, { recursive: true, force: true });
   }
