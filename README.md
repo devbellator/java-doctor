@@ -1,6 +1,6 @@
 # Java Doctor
 
-Java Doctor checks production Java in Maven builds for five correctness errors and one performance advisory. Read findings in the terminal or fail a pull request when it introduces an error. [JUnit Doctor](https://github.com/devbellator/junit-doctor) covers Java test sources.
+Java Doctor checks production Java in Maven builds for six correctness errors and one performance advisory. Read findings in the terminal or fail a pull request when it introduces an error. [JUnit Doctor](https://github.com/devbellator/junit-doctor) covers Java test sources.
 
 ## Run a scan
 
@@ -27,10 +27,13 @@ The scanner compiles the Maven reactor and analyzes each module's configured pro
 | --- | --- | --- |
 | `DiscardedBigDecimalResult` | A standalone call resolves to the single-`BigDecimal` overload of `add`, `subtract`, or `multiply` on `java.math.BigDecimal`. | Assign or return the result, for example `total = total.add(tax)`. |
 | `ReturnFromFinallyBlock` | PMD detects a return from a `finally` block. That return can replace a pending return value or swallow an exception. | Move the return outside `finally` and keep cleanup in the block. |
+| `SwallowedInterruptedException` | An empty catch explicitly names `java.lang.InterruptedException` and execution resumes work or repeats a loop. A worker can miss a cancellation request. | Propagate the exception, or restore the flag with `Thread.currentThread().interrupt()` and exit the task. |
 | `SpringRequiresNewSelfInvocation` | In confirmed proxy mode, a call on implicit or explicit `this` resolves to a method on the same directly stereotyped bean class, directly annotated with Spring's `@Transactional(propagation = REQUIRES_NEW)`. | Move the transaction boundary to a proxy-eligible method on an injected collaborator and call through that proxy. |
 | `UnclosedFilesStream` | A stream from `Files.lines`, `list`, `walk`, or `find` is discarded or consumed without closing, as in `return Files.lines(path).count();`. | Put the stream in try-with-resources and run the terminal operation inside the block. |
 | `SpringRequestDataInSingletonField` | A handler in a singleton Spring controller writes a `Principal` or Spring `WebRequest` (including subtypes) directly to its own instance field. Concurrent requests share that field. | Keep the value in the handler and pass it to the code that needs it. |
 | `HttpSendAsyncJoinInLoop` (advisory) | A loop immediately calls `join()` on a JDK `HttpClient.sendAsync(...)` result. The next iteration waits for the response. | Keep the wait if order or rate limits require it. Consider bounded concurrency for independent requests. |
+
+The interruption check includes comment-only handlers and explicit multi-catch alternatives. It looks for a subsequent expression statement, a local initialized by a direct method or constructor call, or another loop iteration. Storing `Thread.currentThread()` in a local variable does not count as work. If the next action calls `Thread.interrupt()`, the receiver may be the current thread and the check stays quiet. It also stops at a return, throw, method or lambda boundary, intervening nonempty `finally` block, or branch whose continuation it cannot establish. [JDK interruption contract](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Thread.html#interrupt())
 
 The file-stream check follows a stream pipeline and a locally initialized variable. It treats returning or passing a stream to other code as a possible ownership transfer. A close on one branch can suppress a diagnostic on another branch.
 

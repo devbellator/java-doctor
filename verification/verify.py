@@ -45,11 +45,12 @@ def main():
         assert full["schemaVersion"] == 1, full
         expected_counts = {"DiscardedBigDecimalResult": 3, "ReturnFromFinallyBlock": 1,
                            "SpringRequiresNewSelfInvocation": 3, "UnclosedFilesStream": 5,
-                           "SpringRequestDataInSingletonField": 4, HTTP_ADVISORY: 3}
+                           "SpringRequestDataInSingletonField": 4, "SwallowedInterruptedException": 6,
+                           HTTP_ADVISORY: 3}
         assert counts(full) == expected_counts, full
         fixture_sources = project / "src/main/java/fixture"
         sources = list(fixture_sources.glob("*.java"))
-        assert full["filesScanned"] == len(sources) == 7, full
+        assert full["filesScanned"] == len(sources) == 8, full
         expected_locations = Counter()
         for source in sources:
             for number, line in enumerate(source.read_text(encoding="utf-8").splitlines(), 1):
@@ -108,6 +109,13 @@ def main():
         assert counts(new_advisory) == {HTTP_ADVISORY: 1}, new_advisory
         assert new_advisory["matchedExisting"] == sum(counts(full).values()), new_advisory
         http.write_text(original_http, encoding="utf-8")
+        interruptions = fixture_sources / "InterruptCases.java"
+        handled = interruptions.read_text(encoding="utf-8")
+        interruptions.write_text(handled.replace("            Thread.currentThread().interrupt();\n", "", 1), encoding="utf-8")
+        swallowed = scan(project, "--spring-mode", "proxy", "--ci", "--base", base, expected=1)
+        assert counts(swallowed) == {"SwallowedInterruptedException": 1}, swallowed
+        assert swallowed["matchedExisting"] == sum(counts(full).values()), swallowed
+        interruptions.write_text(handled, encoding="utf-8")
         decimals.write_text(decimals.read_text(encoding="utf-8").replace(
             "        amount.add(BigDecimal.ONE);", "        amount.add(BigDecimal.ONE);\n        amount.add(BigDecimal.ONE);", 1), encoding="utf-8")
         added = scan(project, "--spring-mode", "proxy", "--ci", "--base", base, expected=1)

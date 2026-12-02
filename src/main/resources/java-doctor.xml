@@ -7,6 +7,11 @@
     <priority>2</priority>
   </rule>
   <rule ref="category/java/errorprone.xml/ReturnFromFinallyBlock"/>
+  <rule name="SwallowedInterruptedException" language="java" class="dev.javadoctor.SwallowedInterruptedExceptionRule"
+        message="This empty catch lets work continue after interruption. Propagate InterruptedException, or restore the flag with Thread.currentThread().interrupt() and exit the task.">
+    <description>Reports an explicitly caught InterruptedException when the handler is empty and execution resumes work or repeats a loop.</description>
+    <priority>2</priority>
+  </rule>
   <rule name="UnclosedFilesStream" language="java" class="dev.javadoctor.UnclosedFilesStreamRule"
         message="This file-backed stream is left open. Use try-with-resources around the stream and consume it inside the block.">
     <description>Reports Files.lines, list, walk, or find streams that are consumed or discarded without being closed.</description>
