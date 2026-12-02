@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<ruleset name="Java Doctor" xmlns="http://pmd.sourceforge.net/ruleset/2.0.0">
+  <description>Focused Java correctness checks with type-resolved evidence.</description>
+  <rule name="DiscardedBigDecimalResult" language="java" class="dev.javadoctor.DiscardedBigDecimalResultRule"
+        message="BigDecimal is immutable: assign or use the result of this arithmetic operation.">
+    <description>Reports standalone ignored BigDecimal add, subtract, and multiply calls with one BigDecimal argument.</description>
+    <priority>2</priority>
+  </rule>
+  <rule ref="category/java/errorprone.xml/ReturnFromFinallyBlock"/>
+</ruleset>

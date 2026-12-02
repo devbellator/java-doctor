@@ -1,0 +1,11 @@
+{
+  "name": "@devbellator/java-doctor",
+  "version": "0.1.0",
+  "description": "Find production Java correctness issues in Maven projects and gate new findings on pull requests.",
+  "repository": { "type": "git", "url": "git+https://github.com/devbellator/java-doctor.git" },
+  "bin": { "java-doctor": "bin/java-doctor.cjs" },
+  "files": ["bin/*.cjs", "lib/*.jar", "pom.xml"],
+  "engines": { "node": ">=18.3.0" },
+  "os": ["darwin", "linux"],
+  "scripts": { "test": "python3 verification/verify.py" }
+}

@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<ruleset name="Java Doctor Spring Proxy" xmlns="http://pmd.sourceforge.net/ruleset/2.0.0">
+  <description>Spring checks for applications confirmed to use proxy-based transaction management.</description>
+  <rule name="SpringRequiresNewSelfInvocation" language="java" class="dev.javadoctor.SpringRequiresNewSelfInvocationRule"
+        message="Self-invocation bypasses the Spring transaction proxy, so REQUIRES_NEW is not applied. Call through a Spring proxy and ensure the target method is eligible for interception (private methods and final methods with class proxies cannot be intercepted).">
+    <description>Reports resolved calls on this to directly annotated REQUIRES_NEW methods declared on the same directly stereotyped Spring bean.</description>
+    <priority>2</priority>
+  </rule>
+</ruleset>
