@@ -1,6 +1,6 @@
 # Java Doctor
 
-Java Doctor checks production Java in Maven builds for six correctness errors and one performance advisory. Read findings in the terminal or fail a pull request when it introduces an error. [JUnit Doctor](https://github.com/devbellator/junit-doctor) covers Java test sources.
+Java Doctor scans production Java in Maven builds. Six checks report correctness errors. Three advisories flag sequential HTTP requests, unused private helpers, and unread local variables. Only errors can fail a pull request. [JUnit Doctor](https://github.com/devbellator/junit-doctor) covers Java test sources.
 
 ## Run a scan
 
@@ -32,6 +32,10 @@ The scanner compiles the Maven reactor and analyzes each module's configured pro
 | `UnclosedFilesStream` | A stream from `Files.lines`, `list`, `walk`, or `find` is discarded or consumed without closing, as in `return Files.lines(path).count();`. | Put the stream in try-with-resources and run the terminal operation inside the block. |
 | `SpringRequestDataInSingletonField` | A handler in a singleton Spring controller writes a `Principal` or Spring `WebRequest` (including subtypes) directly to its own instance field. Concurrent requests share that field. | Keep the value in the handler and pass it to the code that needs it. |
 | `HttpSendAsyncJoinInLoop` (advisory) | A loop immediately calls `join()` on a JDK `HttpClient.sendAsync(...)` result. The next iteration waits for the response. | Keep the wait if order or rate limits require it. Consider bounded concurrency for independent requests. |
+| `UnusedPrivateMethod` (advisory) | A private method has no visible call or method reference outside its own body. | Check for reflective or configured callers before removing it. |
+| `UnusedLocalVariable` (advisory) | An ordinary block-local variable is declared or written, but its value is never used. | Check for a missing use. When removing a binding, preserve any side effects in its initializer or later assignments. |
+
+The private-method advisory skips annotated methods, declarations without bodies, Java serialization hooks, and names that occur as exact string literals in the same source file. Callers configured elsewhere or looked up by a dynamically built name can still produce a finding. The local-variable advisory skips resource declarations, loop-header and pattern bindings, and names beginning with `ignored` or `unused`. Both checks use PMD's symbol analysis. [PMD rules](https://github.com/pmd/pmd/blob/pmd_releases/7.30.0/pmd-java/src/main/resources/category/java/bestpractices.xml)
 
 The interruption check includes comment-only handlers and explicit multi-catch alternatives. It looks for a subsequent expression statement, a local initialized by a direct method or constructor call, or another loop iteration. Storing `Thread.currentThread()` in a local variable does not count as work. If the next action calls `Thread.interrupt()`, the receiver may be the current thread and the check stays quiet. It also stops at a return, throw, method or lambda boundary, intervening nonempty `finally` block, or branch whose continuation it cannot establish. [JDK interruption contract](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Thread.html#interrupt())
 
@@ -82,7 +86,7 @@ A successful `--json` scan emits one JSON document on stdout, including when fin
 The npm package includes the versioned Maven plugin JAR. From a source checkout, rebuild the scanner, copy the JAR, and exercise the CLI with real Maven, Spring, and Git fixtures. The test command also requires Python 3.
 
 ```sh
-mvn package
+mvn clean package
 cp target/java-doctor-maven-plugin-0.2.0.jar lib/
 npm test
 npm pack --dry-run

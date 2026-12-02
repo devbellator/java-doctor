@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <ruleset name="Java Doctor" xmlns="http://pmd.sourceforge.net/ruleset/2.0.0">
-  <description>Focused Java correctness checks and performance advisories.</description>
+  <description>Java correctness checks and advisories for performance and unused code.</description>
   <rule name="DiscardedBigDecimalResult" language="java" class="dev.javadoctor.DiscardedBigDecimalResultRule"
         message="BigDecimal is immutable: assign or use the result of this arithmetic operation.">
     <description>Reports standalone ignored BigDecimal add, subtract, and multiply calls with one BigDecimal argument.</description>
@@ -26,5 +26,20 @@
         message="Joining each HTTP request here makes the loop wait for its response. If requests are independent, consider bounded concurrency.">
     <description>Reports an immediate join on HttpClient.sendAsync inside a repeated part of a loop.</description>
     <priority>4</priority>
+  </rule>
+  <rule ref="category/java/bestpractices.xml/UnusedPrivateMethod"
+        message="Private method {0} has no visible caller outside itself. Check for reflective or configured use before removing it.">
+    <priority>4</priority>
+    <properties>
+      <property name="violationSuppressXPath" value=".[not(Block) or ModifierList/Annotation or @Name = root(.)//StringLiteral/@ConstValue]"/>
+    </properties>
+  </rule>
+  <rule ref="category/java/bestpractices.xml/UnusedLocalVariable"
+        message="The value of local ''{0}'' is never used. Check for a missing use, or remove the binding while preserving side effects.">
+    <priority>4</priority>
+    <properties>
+      <property name="violationSuppressXPath"
+                value=".[not(parent::VariableDeclarator/parent::LocalVariableDeclaration[parent::Block or parent::SwitchFallthroughBranch])]"/>
+    </properties>
   </rule>
 </ruleset>

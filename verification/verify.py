@@ -14,6 +14,9 @@ ROOT = Path(__file__).resolve().parents[1]
 CLI = ROOT / "bin" / "java-doctor.cjs"
 ENV = os.environ.copy()
 HTTP_ADVISORY = "HttpSendAsyncJoinInLoop"
+UNUSED_METHOD = "UnusedPrivateMethod"
+UNUSED_LOCAL = "UnusedLocalVariable"
+ADVISORIES = {HTTP_ADVISORY, UNUSED_METHOD, UNUSED_LOCAL}
 
 
 def command(args, cwd, expected=0):
@@ -46,11 +49,11 @@ def main():
         expected_counts = {"DiscardedBigDecimalResult": 3, "ReturnFromFinallyBlock": 1,
                            "SpringRequiresNewSelfInvocation": 3, "UnclosedFilesStream": 5,
                            "SpringRequestDataInSingletonField": 4, "SwallowedInterruptedException": 6,
-                           HTTP_ADVISORY: 3}
+                           HTTP_ADVISORY: 3, UNUSED_METHOD: 2, UNUSED_LOCAL: 4}
         assert counts(full) == expected_counts, full
         fixture_sources = project / "src/main/java/fixture"
         sources = list(fixture_sources.glob("*.java"))
-        assert full["filesScanned"] == len(sources) == 8, full
+        assert full["filesScanned"] == len(sources) == 9, full
         expected_locations = Counter()
         for source in sources:
             for number, line in enumerate(source.read_text(encoding="utf-8").splitlines(), 1):
@@ -61,7 +64,7 @@ def main():
         assert any(module["springStatus"] == "enabled" for module in full["modules"]), full
         for finding in full["findings"]:
             assert finding["line"] > 0 and finding["column"] > 0 and finding["message"], finding
-            assert finding["severity"] == ("advisory" if finding["rule"] == HTTP_ADVISORY else "error"), finding
+            assert finding["severity"] == ("advisory" if finding["rule"] in ADVISORIES else "error"), finding
         for mode, status in (("unknown", "skipped-unknown"), ("aspectj", "skipped-aspectj")):
             report = scan(project, "--spring-mode", mode)
             assert counts(report) == {k: v for k, v in expected_counts.items() if k != "SpringRequiresNewSelfInvocation"}, report
@@ -80,11 +83,12 @@ def main():
         advisory_only = Path(temporary) / "advisory-only"
         advisory_src = advisory_only / "src/main/java/fixture"
         advisory_src.mkdir(parents=True)
-        shutil.copy(fixture_sources / "HttpLoopCases.java", advisory_src)
+        for filename in ("HttpLoopCases.java", "UnusedCodeCases.java"):
+            shutil.copy(fixture_sources / filename, advisory_src)
         before_dependencies, _, rest = original_pom.partition("<dependencies>")
         (advisory_only / "pom.xml").write_text(before_dependencies + rest.split("</dependencies>")[1], encoding="utf-8")
         advisory_report = scan(advisory_only, "--ci")
-        assert counts(advisory_report) == {HTTP_ADVISORY: expected_counts[HTTP_ADVISORY]}, advisory_report
+        assert counts(advisory_report) == {HTTP_ADVISORY: 3, UNUSED_METHOD: 2, UNUSED_LOCAL: 3}, advisory_report
         assert advisory_report["modules"][0]["springStatus"] == "not-applicable", advisory_report
         print("PASS: precise rules, Spring modes, structured/terminal reports, and CI exit status", flush=True)
 
@@ -109,6 +113,13 @@ def main():
         assert counts(new_advisory) == {HTTP_ADVISORY: 1}, new_advisory
         assert new_advisory["matchedExisting"] == sum(counts(full).values()), new_advisory
         http.write_text(original_http, encoding="utf-8")
+        unused = fixture_sources / "UnusedCodeCases.java"
+        used = unused.read_text(encoding="utf-8")
+        unused.write_text(used.replace("this::readCount", "() -> 5").replace("return retained;", "return value;"), encoding="utf-8")
+        removed_uses = scan(project, "--spring-mode", "proxy", "--ci", "--base", base)
+        assert counts(removed_uses) == {UNUSED_METHOD: 1, UNUSED_LOCAL: 1}, removed_uses
+        assert removed_uses["matchedExisting"] == sum(counts(full).values()), removed_uses
+        unused.write_text(used, encoding="utf-8")
         interruptions = fixture_sources / "InterruptCases.java"
         handled = interruptions.read_text(encoding="utf-8")
         interruptions.write_text(handled.replace("            Thread.currentThread().interrupt();\n", "", 1), encoding="utf-8")

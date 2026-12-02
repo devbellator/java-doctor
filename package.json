@@ -1,7 +1,7 @@
 {
   "name": "@devbellator/java-doctor",
   "version": "0.2.0",
-  "description": "Find correctness issues and performance advisories in production Java and gate new errors on pull requests.",
+  "description": "Find correctness issues, unused code, and performance advisories in production Java and gate new errors on pull requests.",
   "repository": { "type": "git", "url": "git+https://github.com/devbellator/java-doctor.git" },
   "bin": { "java-doctor": "bin/java-doctor.cjs" },
   "files": ["bin/*.cjs", "lib/*.jar", "pom.xml"],

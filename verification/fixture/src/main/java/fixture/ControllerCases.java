@@ -38,7 +38,7 @@ public final class ControllerCases {
 
         @GetMapping("/local")
         void shadow(Principal principal) {
-            Principal currentUser = null;
+            Principal currentUser = null; // expect UnusedLocalVariable
             currentUser = principal;
         }
 
